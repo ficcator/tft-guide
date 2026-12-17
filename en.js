@@ -42,14 +42,35 @@
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) tNode(n);
     for (const el of root.querySelectorAll('[title],[aria-label],[placeholder],[alt],[data-l]')) tEl(el);
   };
-  const mo = new MutationObserver(ms => { for (const m of ms) { if (m.type === 'characterData') tNode(m.target); else if (m.type === 'attributes') tEl(m.target); else m.addedNodes.forEach(walk); } });
+  // Ikona před každým jménem postavy, které ji ještě nemá (majitel 17. 12. 2026: „Přidej miniatury ikonek postav k jejich jménům tak jako všude“).
+  // Až po překladu, aby klíče slovníku zůstaly celé věty; při přepnutí jazyka se vložené ikony nejdřív vrátí. window.IKO = jméno → kód (index.html); ?ikony=0 vypne (hledání chybějících překladů).
+  const IKO = /[?&]ikony=0/.test(location.search) ? {} : window.IKO || {}, JM = Object.keys(IKO).filter(k => IKO[k]).sort((a, b) => b.length - a.length), re = k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const VZOR = JM.map(k => `${re(k)}(?:a|u|em|ovi|ovy|ova|ovo|ův|ou|e|y|i|ům|ech)?`).concat(JM.filter(k => /[ao]$/.test(k)).map(k => `${re(k.slice(0, -1))}(?:y|u|ou|ě|e|i|í|a|em|ovi|ům)`));
+  const JRX = JM.length && new RegExp(`(?<![\\p{L}'’])(?:${VZOR.join('|')})(?!\\p{L})`, 'gu');
+  const kdo = m => JM.find(k => m.startsWith(k)) || JM.find(k => /[ao]$/.test(k) && m.startsWith(k.slice(0, -1)));
+  const VEN = 'script,style,option,h1,#nav,#lang,#tip,.jmn,.vi,.hx', BLOK = /^(P|LI|TD|TH|DIV|H\d|BODY)$/;
+  const maIkonu = n => { let x = n; while (!x.previousSibling && x.parentElement && !BLOK.test(x.parentElement.tagName)) x = x.parentElement; let y = x.previousSibling; while (y && y.nodeType === 3 && !y.data.trim()) y = y.previousSibling; return !!y && y.nodeType === 1 && (y.tagName === 'IMG' || !y.textContent.trim() && !!y.querySelector('img')); };
+  const vloz = new Map();   // uzel → [celý text, vložené uzly]
+  const ikony = root => {
+    if (!JRX || !root.isConnected) return; const L = [];
+    if (root.nodeType === 3) L.push(root); else if (root.nodeType === 1) { const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) L.push(n); }
+    for (const n of L) {
+      const t = n.nodeValue; JRX.lastIndex = 0; if (!JRX.test(t) || !n.parentElement || n.parentElement.closest(VEN)) continue;
+      JRX.lastIndex = 0;   // matchAll začíná od lastIndex
+      const m = [...t.matchAll(JRX)].filter(x => t.slice(0, x.index).trim() || !maIkonu(n)); if (!m.length) continue;
+      const nove = m.flatMap((x, i) => { const k = kdo(x[0]), im = document.createElement('img'); im.className = 'ci'; im.src = `img/c_${IKO[k]}.webp`; im.alt = ''; im.title = k; im.loading = 'lazy'; return [im, document.createTextNode(t.slice(x.index, m[i + 1] ? m[i + 1].index : undefined))]; });
+      vloz.set(n, [t, nove]); n.nodeValue = t.slice(0, m[0].index); n.after(...nove);
+    }
+  };
+  const OPT = { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTR };
+  const mo = new MutationObserver(ms => { for (const m of ms) { if (m.type === 'characterData') tNode(m.target); else if (m.type === 'attributes') tEl(m.target); else m.addedNodes.forEach(walk); } mo.disconnect(); for (const m of ms) if (m.type === 'childList') m.addedNodes.forEach(ikony); mo.observe(document.body, OPT); });
   const csTitle = document.title;
   const set = en => {
-    mo.disconnect(); for (const [x, v] of puv) { if (x.nodeType === 3) x.nodeValue = v; else if (x.__puv) { for (const a in x.__puv) x.setAttribute(a, x.__puv[a]); delete x.__puv; } } puv.clear();
+    mo.disconnect(); for (const [n, [t, nove]] of vloz) { for (const x of nove) x.remove(); n.nodeValue = t; } vloz.clear(); for (const [x, v] of puv) { if (x.nodeType === 3) x.nodeValue = v; else if (x.__puv) { for (const a in x.__puv) x.setAttribute(a, x.__puv[a]); delete x.__puv; } } puv.clear();
     on = en; document.documentElement.lang = en ? 'en' : 'cs';
     try { localStorage.setItem('tftLang', en ? 'en' : 'cs'); } catch (e) {}
     for (const b of btn.querySelectorAll('button')) b.setAttribute('aria-pressed', String((b.dataset.lang === 'en') === en));
-    walk(document.body); document.title = tr(csTitle) || csTitle; mo.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTR });
+    walk(document.body); document.title = tr(csTitle) || csTitle; ikony(document.body); mo.observe(document.body, OPT);
   };
   const btn = document.createElement('div'); btn.id = 'lang'; btn.setAttribute('role', 'group'); btn.setAttribute('aria-label', 'Jazyk / Language');
   btn.innerHTML = '<button type="button" data-lang="cs">CZ</button><button type="button" data-lang="en">EN</button>';
