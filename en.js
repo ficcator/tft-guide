@@ -33,7 +33,7 @@
   const ATTR = ['title', 'aria-label', 'placeholder', 'alt', 'data-l'];   // data-l = popisek sloupce v mobilních tabulkách (CSS attr)
   const puv = new Map();   // uzel/atribut → původní český text, pro návrat do CZ bez obnovení stránky
   let on = false;
-  const tNode = n => { const p = n.parentNode; if (!p || /^(SCRIPT|STYLE)$/.test(p.nodeName) || p.closest('#lang')) return; const e = tr(n.nodeValue); if (e != null && e !== n.nodeValue) { if (!puv.has(n)) puv.set(n, n.nodeValue); n.nodeValue = e; } };
+  const tNode = n => { const p = n.parentNode; if (!p || /^(SCRIPT|STYLE)$/.test(p.nodeName) || p.closest('#lang') || (n.nodeValue.trim() === 'S' && p.childNodes.length === 1)) return; const e = tr(n.nodeValue); if (e != null && e !== n.nodeValue) { if (!puv.has(n)) puv.set(n, n.nodeValue); n.nodeValue = e; } };
   const tEl = el => { for (const a of ATTR) if (el.hasAttribute(a)) { const e = tr(el.getAttribute(a)); if (e != null && e !== el.getAttribute(a)) { const k = el.__puv || (el.__puv = {}); if (!(a in k)) k[a] = el.getAttribute(a); el.setAttribute(a, e); puv.set(el, 1); } } };
   const walk = root => {
     if (root.nodeType === 3) return tNode(root);
