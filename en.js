@@ -47,7 +47,7 @@
   const IKO = /[?&]ikony=0/.test(location.search) ? {} : window.IKO || {}, JM = Object.keys(IKO).filter(k => IKO[k]).sort((a, b) => b.length - a.length), re = k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const VZOR = JM.map(k => `${re(k)}(?:a|u|em|ovi|ovy|ova|ovo|ův|ou|e|y|i|ům|ech)?`).concat(JM.filter(k => /[ao]$/.test(k)).map(k => `${re(k.slice(0, -1))}(?:y|u|ou|ě|e|i|í|a|em|ovi|ům)`));
   const JRX = JM.length && new RegExp(`(?<![\\p{L}'’])(?:${VZOR.join('|')})(?!\\p{L})`, 'gu');
-  const kdo = m => JM.find(k => m.startsWith(k)) || JM.find(k => /[ao]$/.test(k) && m.startsWith(k.slice(0, -1)));
+  const kdo = m => JM.find(k => m.startsWith(k) || /[ao]$/.test(k) && m.startsWith(k.slice(0, -1)));   // od nejdelšího jména, jinak má „Viega“ obrázek Vi
   const VEN = 'script,style,option,h1,#nav,#lang,#tip,.jmn,.vi,.hx', BLOK = /^(P|LI|TD|TH|DIV|H\d|BODY)$/;
   const maIkonu = n => { let x = n; while (!x.previousSibling && x.parentElement && !BLOK.test(x.parentElement.tagName)) x = x.parentElement; let y = x.previousSibling; while (y && y.nodeType === 3 && !y.data.trim()) y = y.previousSibling; return !!y && y.nodeType === 1 && (y.tagName === 'IMG' || !y.textContent.trim() && !!y.querySelector('img')); };
   const vloz = new Map();   // uzel → [celý text, vložené uzly]
