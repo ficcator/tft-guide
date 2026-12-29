@@ -46,6 +46,8 @@
   // Ikona před každým jménem postavy, které ji ještě nemá.
   // Až po překladu, aby klíče slovníku zůstaly celé věty; při přepnutí jazyka se vložené ikony nejdřív vrátí. window.IKO = jméno → kód (index.html); ?ikony=0 vypne (hledání chybějících překladů).
   const IKO = /[?&]ikony=0/.test(location.search) ? {} : window.IKO || {}, JM = Object.keys(IKO).filter(k => IKO[k]).sort((a, b) => b.length - a.length), re = k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const IKP = /[?&]ikony=0/.test(location.search) ? {} : window.IKP || {}, PM = Object.keys(IKP).sort((a, b) => b.length - a.length);   // předměty, artefakty, emblémy, augmenty (ikony_text.py)
+  const PRX = PM.length && new RegExp(`(?<![\\p{L}'’+])(?:${PM.map(k => k === 'Ionic Spark' ? '(?<!\\d )Ionic Spark(?! (?:[Ee]mbl|postav|synergi|unit|trait|champion|Crown|Prismatic))' : re(k)).join('|')})(?=(?:u|em|y|ů)?(?![\\p{L}+]))`, 'gu');
   const VZOR = JM.map(k => `${re(k)}(?:a|u|em|ovi|ovy|ova|ovo|ův|ou|e|y|i|ům|ech)?`).concat(JM.filter(k => /[ao]$/.test(k)).map(k => `${re(k.slice(0, -1))}(?:y|u|ou|ě|e|i|í|a|em|ovi|ům)`));
   const JRX = JM.length && new RegExp(`(?<![\\p{L}'’])(?:${VZOR.join('|')})(?!\\p{L})`, 'gu');
   const kdo = m => JM.find(k => m.startsWith(k) || /[ao]$/.test(k) && m.startsWith(k.slice(0, -1)));   // od nejdelšího jména, jinak má „Viega“ obrázek Vi
@@ -53,13 +55,14 @@
   const maIkonu = n => { let x = n; while (!x.previousSibling && x.parentElement && !BLOK.test(x.parentElement.tagName)) x = x.parentElement; let y = x.previousSibling; while (y && y.nodeType === 3 && !y.data.trim()) y = y.previousSibling; return !!y && y.nodeType === 1 && (y.tagName === 'IMG' || !y.textContent.trim() && !!y.querySelector('img')); };
   const vloz = new Map();   // uzel → [celý text, vložené uzly]
   const ikony = root => {
-    if (!JRX || !root.isConnected) return; const L = [];
+    if (!JRX && !PRX || !root.isConnected) return; const L = [];
     if (root.nodeType === 3) L.push(root); else if (root.nodeType === 1) { const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) L.push(n); }
     for (const n of L) {
-      const t = n.nodeValue; JRX.lastIndex = 0; if (!JRX.test(t) || !n.parentElement || n.parentElement.closest(VEN)) continue;
-      JRX.lastIndex = 0;   // matchAll začíná od lastIndex
-      const m = [...t.matchAll(JRX)].filter(x => t.slice(0, x.index).trim() || !maIkonu(n)); if (!m.length) continue;
-      const nove = m.flatMap((x, i) => { const k = kdo(x[0]), im = document.createElement('img'); im.className = 'ci'; im.src = `img/c_${IKO[k]}.webp`; im.alt = ''; im.title = k; im.loading = 'lazy'; return [im, document.createTextNode(t.slice(x.index, m[i + 1] ? m[i + 1].index : undefined))]; });
+      const t = n.nodeValue; if (!/[A-Z\d]|reroll\./.test(t) || !n.parentElement || n.parentElement.closest(VEN)) continue;
+      const P = PRX ? [...t.matchAll(PRX)] : [], J = JRX ? [...t.matchAll(JRX)].filter(x => !P.some(p => x.index < p.index + p[0].length && p.index < x.index + x[0].length)) : [];   // jméno předmětu má přednost před postavou v něm
+      const uz = x => { const r = IKP[x[0]] && n.parentElement.closest('.au,.ac,.it,.slb,tr.tl'); return r && r.querySelector(`[data-a="${IKP[x[0]]}"]`); };   // řádek, který ikonku ukazuje jinde
+      const m = [...P, ...J].sort((x, y) => x.index - y.index).filter(x => (t.slice(0, x.index).trim() || !maIkonu(n)) && !uz(x)); if (!m.length) continue;
+      const nove = m.flatMap((x, i) => { const p = P.includes(x) && IKP[x[0]], k = p ? x[0] : kdo(x[0]), im = document.createElement('img'); if (p) { im.className = 'mi'; im.dataset.a = p; im.src = window.AIC && AIC[p] || `img/${p}.${p === 'DA_BigGrabBag' ? 'png' : 'webp'}`; } else { im.className = 'ci'; im.src = `img/c_${IKO[k]}.webp`; } im.alt = ''; im.title = k; im.loading = 'lazy'; return [im, document.createTextNode(t.slice(x.index, m[i + 1] ? m[i + 1].index : undefined))]; });
       vloz.set(n, [t, nove]); n.nodeValue = t.slice(0, m[0].index); n.after(...nove);
     }
   };
